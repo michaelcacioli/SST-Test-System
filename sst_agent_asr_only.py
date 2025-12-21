@@ -10,17 +10,45 @@ class SSTAgentASROnly(SpeechToTextAgent):
         super().__init__(args)
         
         # load asr model - nvidia parakeet for english speech recognition
-        print("loading asr model...")
-        self.asr_model = nemo_asr.models.EncDecCTCModel.from_pretrained("nvidia/parakeet-tdt-0.6b-v2")
-        self.asr_model.eval()
-        if torch.cuda.is_available():
-            self.asr_model = self.asr_model.cuda()
+        print("loading asr model (this may take a few minutes on first run)...")
+        print("downloading/loading nvidia/parakeet-tdt-0.6b-v2...")
+        
+        try:
+            # flush output to see progress
+            import sys
+            sys.stdout.flush()
+            
+            self.asr_model = nemo_asr.models.EncDecCTCModel.from_pretrained("nvidia/parakeet-tdt-0.6b-v2")
+            sys.stdout.flush()
+            print("model downloaded, initializing...")
+            self.asr_model.eval()
+            sys.stdout.flush()
+            
+            # move to gpu if available, use half precision to save memory
+            if torch.cuda.is_available():
+                print(f"using gpu: {torch.cuda.get_device_name(0)}")
+                self.asr_model = self.asr_model.cuda()
+                # try half precision for faster inference and less memory
+                try:
+                    self.asr_model = self.asr_model.half()
+                    print("using fp16 precision")
+                except:
+                    print("using fp32 precision")
+            else:
+                print("using cpu (will be slow)")
+            
+            print("asr model loaded successfully")
+        except Exception as e:
+            print(f"error loading model: {e}")
+            print("this might be due to:")
+            print("  - slow internet (model downloading)")
+            print("  - insufficient gpu memory")
+            print("  - missing dependencies")
+            raise
         
         # buffer to accumulate audio chunks
         self.audio_buffer = []
         self.sample_rate = 16000
-        
-        print("asr model loaded")
     
     def reset(self):
         # clear buffer for new sentence
@@ -62,6 +90,13 @@ class SSTAgentASROnly(SpeechToTextAgent):
             # run asr to get english text
             with torch.no_grad():
                 # parakeet expects list of numpy arrays
+                # ensure audio is float32 and in right range
+                if audio_array.dtype != np.float32:
+                    audio_array = audio_array.astype(np.float32)
+                # normalize if needed
+                if np.abs(audio_array).max() > 1.0:
+                    audio_array = audio_array / np.abs(audio_array).max()
+                
                 audio_list = [audio_array]
                 transcriptions = self.asr_model.transcribe(audio_list)
                 
