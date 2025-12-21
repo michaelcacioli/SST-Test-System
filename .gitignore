@@ -1,0 +1,50 @@
+# python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# datasets
+*.zip
+*.tar.gz
+iwslt_dataset/
+dataset/
+
+# evaluation results
+evaluation_output/
+results/
+*.log
+
+# models cache
+.cache/
+models/
+
+# ide
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# os
+.DS_Store
+Thumbs.db
+
