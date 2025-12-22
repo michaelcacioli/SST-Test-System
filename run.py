@@ -8,16 +8,33 @@ if os.path.exists("SimulEval"):
     sys.path.insert(0, os.path.abspath("SimulEval"))
 
 # default paths
-SOURCE_DIR = "iwslt_dataset/2/acl_6060/dev/segmented_wavs/gold"
-AGENT = "sst_agent_asr_only.py"
+SOURCE_FILE = "iwslt_source_list.txt"  # file listing audio files
+AGENT = "sst_agent.py"  # full sst agent with asr + translation
 OUTPUT_DIR = "./results"
 
 def main():
-    # check if source directory exists
-    if not os.path.exists(SOURCE_DIR):
-        print(f"error: source directory not found: {SOURCE_DIR}")
-        print("make sure dataset is extracted")
-        sys.exit(1)
+    # check if source file exists, create it if needed
+    if not os.path.exists(SOURCE_FILE):
+        print(f"creating source file list: {SOURCE_FILE}")
+        source_dir = "iwslt_dataset/2/acl_6060/dev/segmented_wavs/gold"
+        if not os.path.exists(source_dir):
+            print(f"error: source directory not found: {source_dir}")
+            print("make sure dataset is extracted")
+            sys.exit(1)
+        # create file listing all wav files
+        import subprocess as sp
+        result = sp.run(
+            ["find", source_dir, "-name", "*.wav"],
+            capture_output=True,
+            text=True
+        )
+        if result.returncode != 0:
+            print("error: failed to find audio files")
+            sys.exit(1)
+        wav_files = sorted(result.stdout.strip().split('\n'))
+        with open(SOURCE_FILE, 'w') as f:
+            f.write('\n'.join(wav_files))
+        print(f"created {SOURCE_FILE} with {len(wav_files)} audio files")
     
     # check if agent exists
     if not os.path.exists(AGENT):
@@ -46,20 +63,40 @@ def main():
     except:
         pass
     
+    # check for french target file, create empty one if not found
+    target_file = "iwslt_target_list.txt"
+    french_text_file = "iwslt_dataset/2/acl_6060/dev/text/txt/ACL.6060.dev.en-xx.fr.txt"
+    
+    if os.path.exists(french_text_file):
+        # create target list file from french text
+        with open(french_text_file, 'r') as f:
+            french_lines = [line.strip() for line in f.readlines()]
+        with open(target_file, 'w') as f:
+            f.write('\n'.join(french_lines))
+        print(f"found french reference file, created: {target_file}")
+    else:
+        # create empty target file (simuleval requires it, but we'll skip quality metrics)
+        with open(SOURCE_FILE, 'r') as f:
+            num_files = len(f.readlines())
+        with open(target_file, 'w') as f:
+            f.write('\n'.join([''] * num_files))
+        print(f"note: no french reference file found, created empty target file (quality metrics will be skipped)")
+    
     # run simuleval
     print(f"\nrunning evaluation...")
-    print(f"source: {SOURCE_DIR}")
+    print(f"source: {SOURCE_FILE}")
+    print(f"target: {target_file}")
     print(f"agent: {AGENT}")
     print(f"output: {OUTPUT_DIR}")
     print("note: model loading may take 2-5 minutes on first run\n")
     
     # try simuleval command, fallback to python module
-    cmd = ["simuleval", "--source", SOURCE_DIR, "--agent", AGENT, "--output", OUTPUT_DIR]
+    cmd = ["simuleval", "--source", SOURCE_FILE, "--target", target_file, "--agent", AGENT, "--output", OUTPUT_DIR]
     result = subprocess.run(cmd, check=False)
     
     if result.returncode != 0:
         # fallback to python module
-        cmd = [sys.executable, "-m", "simuleval.cli", "--source", SOURCE_DIR, "--agent", AGENT, "--output", OUTPUT_DIR]
+        cmd = [sys.executable, "-m", "simuleval.cli", "--source", SOURCE_FILE, "--target", target_file, "--agent", AGENT, "--output", OUTPUT_DIR]
         result = subprocess.run(cmd, check=False)
     
     if result.returncode == 0:

@@ -21,7 +21,7 @@ cd ..
 python run.py
 ```
 
-this runs asr-only evaluation on the iwslt dataset. results go to `./results`
+this runs full sst evaluation (asr + translation) on the iwslt dataset (english -> french). results go to `./results`
 
 ## files
 
