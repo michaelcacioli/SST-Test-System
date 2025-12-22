@@ -63,10 +63,35 @@ def main():
     except:
         pass
     
-    # check for french target file, create empty one if not found
+        # use existing target list if present; otherwise create it from French refs
     target_file = "iwslt_target_list.txt"
     french_text_file = "iwslt_dataset/2/acl_6060/dev/text/txt/ACL.6060.dev.en-xx.fr.txt"
-    
+
+    if not os.path.exists(target_file):
+        if os.path.exists(french_text_file):
+            with open(french_text_file, "r") as f:
+                french_lines = [line.strip() for line in f.readlines()]
+            with open(SOURCE_FILE, "r") as f:
+                source_lines = [line.strip() for line in f.readlines()]
+            n = len(source_lines)
+            if len(french_lines) < n:
+                french_lines = french_lines + [""] * (n - len(french_lines))
+            else:
+                french_lines = french_lines[:n]
+            with open(target_file, "w") as f:
+                f.write("\n".join(french_lines))
+            print(f"created {target_file} from french references ({n} lines)")
+        else:
+            with open(SOURCE_FILE, "r") as f:
+                num_files = len(f.readlines())
+            with open(target_file, "w") as f:
+                f.write("\n".join([""] * num_files))
+            print(f"note: no french reference file found, created empty target file (quality metrics will be skipped)")
+    else:
+        print(f"using existing target file: {target_file}")
+
+
+        
     if os.path.exists(french_text_file):
         # create target list file from french text
         with open(french_text_file, 'r') as f:
